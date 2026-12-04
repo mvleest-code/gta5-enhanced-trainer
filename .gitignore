@@ -1,0 +1,11 @@
+/build/
+/out/
+/dist/
+*.user
+.vs/
+.vscode/
+*.asi
+*.pdb
+# Official SDK and NativeDB data are not redistributed (see third_party/README.md)
+/third_party/ScriptHookV_SDK/
+/third_party/nativedb/

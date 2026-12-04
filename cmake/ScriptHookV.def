@@ -1,0 +1,13 @@
+; Exports of ScriptHookV.dll used by CustomTrainer, as declared in the official
+; SDK inc/main.h (MSVC x64 C++ name mangling). Only used when the official SDK
+; import library is not present. scripts/install.ps1 verifies these exports
+; against the installed ScriptHookV.dll with dumpbin /exports.
+LIBRARY ScriptHookV.dll
+EXPORTS
+    ?scriptWait@@YAXK@Z
+    ?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z
+    ?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z
+    ?nativeInit@@YAX_K@Z
+    ?nativePush64@@YAX_K@Z
+    ?nativeCall@@YAPEA_KXZ
+    ?getGameVersion@@YA?AW4eGameVersion@@XZ
