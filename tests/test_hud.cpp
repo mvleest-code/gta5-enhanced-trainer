@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "core/Config.hpp"
 #include "hud/HudLayout.hpp"
 #include "hud/HudProfile.hpp"
 
@@ -129,6 +130,22 @@ TEST_CASE("hud: example profile from the spec parses") {
     CHECK(r.parsedOk);
     CHECK(r.profile.widgets.size() == 3);
     CHECK(r.warnings.empty());
+}
+
+TEST_CASE("hud: shipped config/hud.default.json and defaults.json are valid") {
+    const std::set<std::string, std::less<>> all = {"health_armor", "cash", "wanted", "speedometer", "vehicle_info",
+                                                    "weapon_ammo", "clock", "location", "performance", "trainer_status"};
+    auto text = trainer::readTextFile(std::string(TRAINER_SOURCE_DIR) + "/config/hud.default.json");
+    REQUIRE(text);
+    auto r = parseProfile(*text, all);
+    CHECK(r.parsedOk);
+    CHECK(r.warnings.empty());
+    CHECK(r.profile.widgets.size() == all.size());
+    auto cfgText = trainer::readTextFile(std::string(TRAINER_SOURCE_DIR) + "/config/defaults.json");
+    REQUIRE(cfgText);
+    auto c = trainer::parseConfig(*cfgText);
+    CHECK(c.parsedOk);
+    CHECK(c.warnings.empty());
 }
 
 TEST_CASE("hud: safe profile names") {

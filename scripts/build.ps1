@@ -33,7 +33,8 @@ function Import-VsDevEnv {
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $vs) { throw "MSVC x64 tools not found in any Visual Studio installation." }
     $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
-    cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+    $env:PATH = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer;$env:PATH" # vcvars calls vswhere
+    cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
         if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') }
     }
     # Ninja ships with the VS CMake component
@@ -50,8 +51,7 @@ Push-Location $root
 try {
     if (-not (Test-Path 'third_party/imgui/imgui.h')) { git submodule update --init --recursive }
     if ($Clean -and (Test-Path 'build/windows-x64')) { Remove-Item -Recurse -Force 'build/windows-x64' }
-    $extra = @()
-    if ($NoAsi) { $extra += '-DTRAINER_BUILD_ASI=OFF' }
+    $extra = @("-DTRAINER_BUILD_ASI=$(if ($NoAsi) { 'OFF' } else { 'ON' })")
     & $cmake --preset windows-x64 @extra
     if ($LASTEXITCODE) { throw "CMake configure failed" }
     & $cmake --build --preset "windows-$($Config.ToLower())"

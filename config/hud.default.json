@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "name": "Default",
+  "hideDuringCutscenes": true,
+  "hideDuringPause": true,
+  "hideDuringLoading": true,
+  "replaceVanillaHud": false,
+  "gridSize": 8,
+  "widgets": [
+    {"id":"health_armor","enabled":true,"anchor":"bottom-left","offset":[24,-30],"scale":1.0,"opacity":0.9,"zIndex":10},
+    {"id":"cash","enabled":true,"anchor":"top-right","offset":[-24,24],"scale":1.0,"opacity":1.0,"zIndex":20,"color":"#7CD992FF","fontSize":24},
+    {"id":"wanted","enabled":true,"anchor":"top-right","offset":[-24,76],"scale":1.0,"opacity":1.0,"zIndex":20,"color":"#F0B43CFF"},
+    {"id":"speedometer","enabled":true,"anchor":"bottom-right","offset":[-32,-32],"scale":1.2,"opacity":0.95,"zIndex":30,"visibility":"in_vehicle","unit":"km/h","color":"#5AA0F0FF","fontSize":40},
+    {"id":"vehicle_info","enabled":false,"anchor":"bottom-right","offset":[-32,-130],"zIndex":30,"visibility":"in_vehicle"},
+    {"id":"weapon_ammo","enabled":false,"anchor":"bottom-right","offset":[-32,-32],"zIndex":25,"visibility":"on_foot"},
+    {"id":"clock","enabled":false,"anchor":"top-right","offset":[-24,124],"zIndex":15},
+    {"id":"location","enabled":false,"anchor":"bottom-left","offset":[24,-90],"zIndex":10},
+    {"id":"performance","enabled":false,"anchor":"top-left","offset":[24,24],"zIndex":40,"fontSize":14},
+    {"id":"trainer_status","enabled":false,"anchor":"top-left","offset":[24,70],"zIndex":40,"fontSize":14,"color":"#7CD992FF"}
+  ]
+}
