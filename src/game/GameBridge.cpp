@@ -5,6 +5,8 @@
 #include "game/Characters.hpp"
 #include "game/Natives.generated.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <format>
 
 namespace trainer::bridge {
@@ -79,6 +81,25 @@ void fillDisplayFlags(GameSnapshot& s) {
     s.onMission = MISC::GET_MISSION_FLAG() != FALSE;
 }
 
+bool isHoldingWeapon(const features::TickContext& ctx) {
+    Hash weapon = 0;
+    return WEAPON::GET_CURRENT_PED_WEAPON(ctx.ped, &weapon, TRUE) &&
+           weapon != 0 && weapon != joaat("WEAPON_UNARMED");
+}
+
+void readVehicleTopSpeeds(std::vector<float>& speeds) {
+    constexpr std::size_t kModelsPerSnapshot = 96;
+    const auto models = catalog::vehicles();
+    const auto end = std::min(models.size(), speeds.size() + kModelsPerSnapshot);
+    for (auto i = speeds.size(); i < end; ++i) {
+        const auto model = joaat(models[i].model);
+        float speed = 0.0f;
+        if (STREAMING::IS_MODEL_A_VEHICLE(model))
+            speed = VEHICLE::GET_VEHICLE_MODEL_ESTIMATED_MAX_SPEED(model) * 3.6f;
+        speeds.push_back(std::isfinite(speed) && speed > 0.0f ? speed : 0.0f);
+    }
+}
+
 void fillSnapshot(GameSnapshot& s, const features::TickContext& c, bool slow) {
     s.character = c.character;
     s.health = ENTITY::GET_ENTITY_HEALTH(c.ped);
@@ -113,6 +134,17 @@ void fillSnapshot(GameSnapshot& s, const features::TickContext& c, bool slow) {
         int clip = 0;
         if (WEAPON::GET_AMMO_IN_CLIP(c.ped, w, &clip)) wi.clipAmmo = clip;
         wi.totalAmmo = WEAPON::GET_AMMO_IN_PED_WEAPON(c.ped, w);
+        wi.tintCount = (s.weapon && s.weapon->hash == w) ? s.weapon->tintCount : WEAPON::GET_WEAPON_TINT_COUNT(w);
+        if (wi.tintCount > 1) wi.tint = WEAPON::GET_PED_WEAPON_TINT_INDEX(c.ped, w);
+        if (s.weapon && s.weapon->hash == w) {
+            wi.availableUpgrades = std::move(s.weapon->availableUpgrades);
+        } else {
+            const auto upgrades = catalog::weaponUpgrades(w);
+            for (std::size_t i = 0; i < upgrades.size(); ++i) {
+                if (WEAPON::DOES_WEAPON_TAKE_WEAPON_COMPONENT(w, upgrades[i].component))
+                    wi.availableUpgrades.push_back(static_cast<int>(i));
+            }
+        }
         s.weapon = std::move(wi);
     } else {
         s.weapon.reset();

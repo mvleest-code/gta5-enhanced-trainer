@@ -97,6 +97,7 @@ if(TRAINER_BUILD_ASI)
     src/plugin/Entry.cpp
     src/plugin/Lifecycle.cpp
     src/core/App.cpp
+    src/core/SettingsProfiles.cpp
     src/game/GameBridge.cpp
     src/game/Compatibility.cpp
     src/features/FeatureManager.cpp

@@ -101,6 +101,7 @@ ConfigParseResult parseConfig(std::string_view text) {
     if (j.contains("hud")) {
         const json& h = j["hud"];
         readField(h, "enabled", c.hud.enabled, r.warnings, "hud");
+        readField(h, "crosshair", c.hud.crosshair, r.warnings, "hud");
         readField(h, "profile", c.hud.profile, r.warnings, "hud");
     }
     // Profile names map to files in profiles/: restrict to a safe character set.
@@ -138,7 +139,7 @@ std::string serializeConfig(const TrainerConfig& c) {
     json j = {
         {"schemaVersion", kConfigSchemaVersion},
         {"menu", {{"toggleKey", c.menu.toggleKey}, {"width", c.menu.width}, {"height", c.menu.height}, {"uiScale", c.menu.uiScale}}},
-        {"hud", {{"enabled", c.hud.enabled}, {"profile", c.hud.profile}}},
+        {"hud", {{"enabled", c.hud.enabled}, {"crosshair", c.hud.crosshair}, {"profile", c.hud.profile}}},
         {"gameplay", {{"restoreOnDisable", c.gameplay.restoreOnDisable}, {"suspendDuringMissions", c.gameplay.suspendDuringMissions}}},
         {"logging", {{"level", c.logging.level}, {"maxFileSizeMB", c.logging.maxFileSizeMB}, {"maxFiles", c.logging.maxFiles}}},
     };

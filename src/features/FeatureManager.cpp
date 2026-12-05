@@ -9,9 +9,10 @@ namespace trainer::features {
 
 using namespace native;
 
-void FeatureManager::tick(const TickContext& ctx, CommandQueue& queue) {
+void FeatureManager::tick(const TickContext& ctx, CommandQueue& queue, bool menuOpen) {
     tickPlayer(ctx);
     tickWeapons(ctx);
+    tickRapidFire(ctx, menuOpen);
     tickVehicle(ctx, queue);
     tickWorld(ctx);
     tickTeleport(ctx, queue);
@@ -40,6 +41,12 @@ void FeatureManager::setToggle(Toggle t, bool on, const TickContext* ctx) {
     case Toggle::InfiniteAmmo:
     case Toggle::NoReload:
         revertWeapons();
+        break;
+    case Toggle::AutoParachute:
+        lastParachuteCheckMs_.reset();
+        break;
+    case Toggle::RapidFire:
+        lastRapidShotMs_.reset();
         break;
     case Toggle::VehicleGodMode:
         revertVehicle();
@@ -70,6 +77,11 @@ void FeatureManager::execute(const Command& cmd, const TickContext& ctx, Command
         ok = handled = true;
         msg = "Run speed ingesteld";
         break;
+    case CommandType::SetRapidFireInterval:
+        rapidFireIntervalMs_ = std::clamp(cmd.i[0], kMinRapidFireIntervalMs, kMaxRapidFireIntervalMs);
+        ok = handled = true;
+        msg = "Snelvuurinterval ingesteld";
+        break;
     case CommandType::SetTimeScale:
         timeScale_ = std::clamp(cmd.f[0], 0.1f, 1.0f);
         ok = handled = true;
@@ -99,6 +111,9 @@ void FeatureManager::execute(const Command& cmd, const TickContext& ctx, Command
 }
 
 void FeatureManager::suspend(CommandQueue& queue, const char* reason) {
+    lastRapidShotMs_.reset();
+    lastParachuteCheckMs_.reset();
+    vehicleOccupancy_ = {};
     cancelSpawn(queue, reason);
     cancelTeleport(queue, reason);
     // Handles may become invalid across loading screens/switches: revert what
@@ -118,13 +133,25 @@ void FeatureManager::restoreDefaults(const TickContext* ctx) {
     revertWorld();
     runSpeed_ = 1.0f;
     timeScale_ = 0.5f;
+    rapidFireIntervalMs_ = kDefaultRapidFireIntervalMs;
 }
 
 void FeatureManager::fillSnapshot(GameSnapshot& s) const {
     s.toggles = toggles_;
     s.runSpeedMultiplier = runSpeed_;
     s.timeScale = timeScale_;
+    s.rapidFireIntervalMs = rapidFireIntervalMs_;
     s.spawnedVehicleCount = static_cast<int>(spawnedVehicles_.size());
+}
+
+void FeatureManager::applySettings(const std::array<bool, kToggleCount>& toggles, float runSpeed, float timeScale, int rapidFireIntervalMs) {
+    for (int i = 0; i < kToggleCount; ++i) setToggle(static_cast<Toggle>(i), toggles[i], nullptr);
+    if (runSpeed_ != runSpeed) {
+        runSpeed_ = runSpeed;
+        runSpeedApplied_ = false;
+    }
+    timeScale_ = timeScale;
+    rapidFireIntervalMs_ = rapidFireIntervalMs;
 }
 
 } // namespace trainer::features

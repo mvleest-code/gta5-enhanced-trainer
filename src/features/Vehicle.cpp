@@ -16,9 +16,31 @@ namespace {
 constexpr std::uint32_t kModelTimeoutMs = 5000;
 constexpr std::size_t kMaxSpawned = 10;
 constexpr float kSpawnDistance = 5.0f;
+constexpr int kPlayerControl = 0;
+constexpr int kVehicleExitControl = 75;
+constexpr std::uint32_t kExitInputWindowMs = 2000;
 } // namespace
 
 void FeatureManager::tickVehicle(const TickContext& c, CommandQueue& queue) {
+    auto& occupancy = vehicleOccupancy_;
+    if (occupancy.ped != c.ped) occupancy = {};
+    if ((occupancy.vehicle || c.vehicle) &&
+        (PAD::IS_CONTROL_PRESSED(kPlayerControl, kVehicleExitControl) ||
+         PAD::IS_DISABLED_CONTROL_PRESSED(kPlayerControl, kVehicleExitControl))) {
+        occupancy.exitInputMs = c.nowMs;
+    }
+    if (occupancy.vehicle && !c.vehicle) {
+        const auto model = VEHICLE::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(occupancy.model);
+        const bool recentInput = occupancy.exitInputMs && c.nowMs - *occupancy.exitInputMs <= kExitInputWindowMs;
+        const bool stillExists = ENTITY::DOES_ENTITY_EXIST(occupancy.vehicle) != FALSE;
+        const bool spawned = std::find(spawnedVehicles_.begin(), spawnedVehicles_.end(), occupancy.vehicle) != spawnedVehicles_.end();
+        log::info("vehicle exit: {} (0x{:08X}, handle {}), trainer spawn={}, exists={}, exit input within 2s={}",
+                  model ? model : "unknown", occupancy.model, occupancy.vehicle, spawned, stillExists, recentInput);
+    }
+    if (c.vehicle != occupancy.vehicle) {
+        occupancy = {c.ped, c.vehicle, c.vehicle ? ENTITY::GET_ENTITY_MODEL(c.vehicle) : 0, std::nullopt};
+    }
+
     // Vehicle god mode follows the vehicle the player currently drives.
     if (toggles_[static_cast<int>(Toggle::VehicleGodMode)]) {
         const int target = (c.vehicle && c.isDriver) ? c.vehicle : 0;
@@ -34,7 +56,11 @@ void FeatureManager::tickVehicle(const TickContext& c, CommandQueue& queue) {
     }
 
     // Forget spawned vehicles the game already removed.
-    std::erase_if(spawnedVehicles_, [](int v) { return !ENTITY::DOES_ENTITY_EXIST(v); });
+    std::erase_if(spawnedVehicles_, [](int v) {
+        if (ENTITY::DOES_ENTITY_EXIST(v)) return false;
+        log::info("spawned vehicle no longer exists (handle {})", v);
+        return true;
+    });
 
     if (!spawn_) return;
     SpawnJob& job = *spawn_;
@@ -89,6 +115,37 @@ bool FeatureManager::execVehicle(const Command& cmd, const TickContext& c, Comma
                                  bool& handled, bool& deferred) {
     (void)queue;
     switch (cmd.type) {
+    case CommandType::BoostAircraft: {
+        handled = true;
+        if (!c.vehicle || !c.isDriver || !ENTITY::IS_ENTITY_IN_AIR(c.vehicle)) {
+            msg = "Bestuur eerst een vliegtuig of helikopter in de lucht";
+            return false;
+        }
+        const Hash model = ENTITY::GET_ENTITY_MODEL(c.vehicle);
+        if (!VEHICLE::IS_THIS_MODEL_A_PLANE(model) && !VEHICLE::IS_THIS_MODEL_A_HELI(model)) {
+            msg = "Vluchtboost is voor vliegtuigen en helikopters";
+            return false;
+        }
+
+        constexpr float maxBoostSpeed = 300.0f; // m/s (1080 km/h)
+        if (ENTITY::GET_ENTITY_SPEED(c.vehicle) >= maxBoostSpeed) {
+            msg = "Maximale boostsnelheid bereikt";
+            return false;
+        }
+        const float step = static_cast<float>(std::clamp(cmd.i[0], kMinFlightBoost, kMaxFlightBoost));
+        const Vector3 forward = ENTITY::GET_ENTITY_FORWARD_VECTOR(c.vehicle);
+        const Vector3 velocity = ENTITY::GET_ENTITY_VELOCITY(c.vehicle);
+        const Vector3 boosted{
+            velocity.x + forward.x * step,
+            velocity.y + forward.y * step,
+            velocity.z + forward.z * step
+        };
+        const float speed = std::hypot(boosted.x, boosted.y, boosted.z);
+        const float scale = speed > maxBoostSpeed ? maxBoostSpeed / speed : 1.0f;
+        ENTITY::SET_ENTITY_VELOCITY(c.vehicle, boosted.x * scale, boosted.y * scale, boosted.z * scale);
+        msg = "Vluchtboost toegepast";
+        return true;
+    }
     case CommandType::RepairVehicle:
     case CommandType::WashVehicle: {
         handled = true;

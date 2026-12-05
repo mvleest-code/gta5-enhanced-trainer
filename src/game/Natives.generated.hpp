@@ -5,6 +5,10 @@
 
 namespace native {
 namespace CAMERA {
+    // 0x14D6F5678D8F1B37 build 811
+    inline Vector3 GET_GAMEPLAY_CAM_COORD() { return invoke<Vector3>(0x14D6F5678D8F1B37ULL); }
+    // 0x837765A25378F0BB build 811
+    inline Vector3 GET_GAMEPLAY_CAM_ROT(int rotationOrder) { return invoke<Vector3>(0x837765A25378F0BBULL, rotationOrder); }
     // 0xB16FCE9DDC7BA182 build 811
     inline BOOL IS_SCREEN_FADED_OUT() { return invoke<BOOL>(0xB16FCE9DDC7BA182ULL); }
 } // namespace CAMERA
@@ -29,8 +33,12 @@ namespace DLC {
 namespace ENTITY {
     // 0x7239B21A38F536BA build 811
     inline BOOL DOES_ENTITY_EXIST(Entity entity) { return invoke<BOOL>(0x7239B21A38F536BAULL, entity); }
+    // 0xFB71170B7E76ACBA build 811
+    inline int GET_ENTITY_BONE_INDEX_BY_NAME(Entity entity, const char* boneName) { return invoke<int>(0xFB71170B7E76ACBAULL, entity, boneName); }
     // 0x3FEF770D40960D5A build 811
     inline Vector3 GET_ENTITY_COORDS(Entity entity, BOOL alive) { return invoke<Vector3>(0x3FEF770D40960D5AULL, entity, alive); }
+    // 0x0A794A5A57F8DF91 build 811
+    inline Vector3 GET_ENTITY_FORWARD_VECTOR(Entity entity) { return invoke<Vector3>(0x0A794A5A57F8DF91ULL, entity); }
     // 0xE83D4F9BA2A38914 build 811
     inline float GET_ENTITY_HEADING(Entity entity) { return invoke<float>(0xE83D4F9BA2A38914ULL, entity); }
     // 0xEEF059FAD016D209 build 811
@@ -41,8 +49,14 @@ namespace ENTITY {
     inline Hash GET_ENTITY_MODEL(Entity entity) { return invoke<Hash>(0x9F47B058362C84B5ULL, entity); }
     // 0xD5037BA82E12416F build 811
     inline float GET_ENTITY_SPEED(Entity entity) { return invoke<float>(0xD5037BA82E12416FULL, entity); }
+    // 0x4805D2B1D8CF94A9 build 811
+    inline Vector3 GET_ENTITY_VELOCITY(Entity entity) { return invoke<Vector3>(0x4805D2B1D8CF94A9ULL, entity); }
+    // 0x44A8FCB8ED227738 build 811
+    inline Vector3 GET_WORLD_POSITION_OF_ENTITY_BONE(Entity entity, int boneIndex) { return invoke<Vector3>(0x44A8FCB8ED227738ULL, entity, boneIndex); }
     // 0x5F9532F3B5CC2551 build 811
     inline BOOL IS_ENTITY_DEAD(Entity entity, BOOL p1) { return invoke<BOOL>(0x5F9532F3B5CC2551ULL, entity, p1); }
+    // 0x886E37EC497200B6 build 811
+    inline BOOL IS_ENTITY_IN_AIR(Entity entity) { return invoke<BOOL>(0x886E37EC497200B6ULL, entity); }
     // 0xAD738C3085FE7E11 build 811
     inline void SET_ENTITY_AS_MISSION_ENTITY(Entity entity, BOOL bScriptHostObject, BOOL bGrabFromOtherScript) { return invoke<void>(0xAD738C3085FE7E11ULL, entity, bScriptHostObject, bGrabFromOtherScript); }
     // 0x06843DA7060A026B build 811
@@ -53,6 +67,8 @@ namespace ENTITY {
     inline void SET_ENTITY_HEALTH(Entity entity, int health, Entity instigator, Hash weaponType) { return invoke<void>(0x6B76DC1F3AE6E6A3ULL, entity, health, instigator, weaponType); }
     // 0x3882114BDE571AD4 build 811
     inline void SET_ENTITY_INVINCIBLE(Entity entity, BOOL toggle, BOOL dontResetOnCleanup) { return invoke<void>(0x3882114BDE571AD4ULL, entity, toggle, dontResetOnCleanup); }
+    // 0x1C99BB7B6E96D16F build 811
+    inline void SET_ENTITY_VELOCITY(Entity entity, float x, float y, float z) { return invoke<void>(0x1C99BB7B6E96D16FULL, entity, x, y, z); }
     // 0xEA1C610A04DB6BBB build 811
     inline void SET_ENTITY_VISIBLE(Entity entity, BOOL toggle, BOOL p2) { return invoke<void>(0xEA1C610A04DB6BBBULL, entity, toggle, p2); }
 } // namespace ENTITY
@@ -89,6 +105,8 @@ namespace MISC {
     inline void SET_TIME_SCALE(float timeScale) { return invoke<void>(0x1D408577D440E81EULL, timeScale); }
     // 0xED712CA327900C8A build 811
     inline void SET_WEATHER_TYPE_NOW_PERSIST(const char* weatherType) { return invoke<void>(0xED712CA327900C8AULL, weatherType); }
+    // 0x867654CBC7606F2C build 811
+    inline void SHOOT_SINGLE_BULLET_BETWEEN_COORDS(float x1, float y1, float z1, float x2, float y2, float z2, int damage, BOOL p7, Hash weaponHash, Ped ownerPed, BOOL isAudible, BOOL isInvisible, float speed) { return invoke<void>(0x867654CBC7606F2CULL, x1, y1, z1, x2, y2, z2, damage, p7, weaponHash, ownerPed, isAudible, isInvisible, speed); }
 } // namespace MISC
 namespace NETWORK {
     // 0x10FAB35428CCC9D7 build 811
@@ -101,6 +119,12 @@ namespace NETWORK {
 namespace PAD {
     // 0x5F4B6931816E599B build 811
     inline void DISABLE_ALL_CONTROL_ACTIONS(int control) { return invoke<void>(0x5F4B6931816E599BULL, control); }
+    // 0xFE99B66D079CF6BC build 811
+    inline void DISABLE_CONTROL_ACTION(int control, int action, BOOL disableRelatedActions) { return invoke<void>(0xFE99B66D079CF6BCULL, control, action, disableRelatedActions); }
+    // 0xF3A21BCD95725A4A build 811
+    inline BOOL IS_CONTROL_PRESSED(int control, int action) { return invoke<BOOL>(0xF3A21BCD95725A4AULL, control, action); }
+    // 0xE2587F8CBBD87B1D build 811
+    inline BOOL IS_DISABLED_CONTROL_PRESSED(int control, int action) { return invoke<BOOL>(0xE2587F8CBBD87B1DULL, control, action); }
 } // namespace PAD
 namespace PATH {
     // 0x2EB41072B4C1E4C0 build 811
@@ -109,10 +133,14 @@ namespace PATH {
 namespace PED {
     // 0x9483AF821605B1D8 build 811
     inline int GET_PED_ARMOUR(Ped ped) { return invoke<int>(0x9483AF821605B1D8ULL, ped); }
+    // 0x79CFD9827CC979B6 build 811
+    inline int GET_PED_PARACHUTE_STATE(Ped ped) { return invoke<int>(0x79CFD9827CC979B6ULL, ped); }
     // 0x9A9112A0FE9A4713 build 811
     inline Vehicle GET_VEHICLE_PED_IS_IN(Ped ped, BOOL includeEntering) { return invoke<Vehicle>(0x9A9112A0FE9A4713ULL, ped, includeEntering); }
     // 0x997ABD671D25CA0B build 811
     inline BOOL IS_PED_IN_ANY_VEHICLE(Ped ped, BOOL atGetIn) { return invoke<BOOL>(0x997ABD671D25CA0BULL, ped, atGetIn); }
+    // 0x24B100C68C645951 build 811
+    inline BOOL IS_PED_RELOADING(Ped ped) { return invoke<BOOL>(0x24B100C68C645951ULL, ped); }
     // 0xCEA04D83135264CC build 811
     inline void SET_PED_ARMOUR(Ped ped, int amount) { return invoke<void>(0xCEA04D83135264CCULL, ped, amount); }
     // 0xF75B0D629E1C063D build 811
@@ -173,6 +201,12 @@ namespace VEHICLE {
     inline BOOL GET_IS_VEHICLE_ENGINE_RUNNING(Vehicle vehicle) { return invoke<BOOL>(0xAE31E7DF9B5B132EULL, vehicle); }
     // 0xBB40DD2270B65366 build 811
     inline Ped GET_PED_IN_VEHICLE_SEAT(Vehicle vehicle, int seatIndex, BOOL p2) { return invoke<Ped>(0xBB40DD2270B65366ULL, vehicle, seatIndex, p2); }
+    // 0xF417C2502FFFED43 build 811
+    inline float GET_VEHICLE_MODEL_ESTIMATED_MAX_SPEED(Hash modelHash) { return invoke<float>(0xF417C2502FFFED43ULL, modelHash); }
+    // 0xDCE4334788AF94EA build 811
+    inline BOOL IS_THIS_MODEL_A_HELI(Hash model) { return invoke<BOOL>(0xDCE4334788AF94EAULL, model); }
+    // 0xA0948AB42D7BA0DE build 811
+    inline BOOL IS_THIS_MODEL_A_PLANE(Hash model) { return invoke<BOOL>(0xA0948AB42D7BA0DEULL, model); }
     // 0x4F1D4BE3A7F24601 build 811
     inline void SET_VEHICLE_COLOURS(Vehicle vehicle, int colorPrimary, int colorSecondary) { return invoke<void>(0x4F1D4BE3A7F24601ULL, vehicle, colorPrimary, colorSecondary); }
     // 0x953DA1E1B12C0491 build 811
@@ -181,28 +215,58 @@ namespace VEHICLE {
     inline void SET_VEHICLE_DIRT_LEVEL(Vehicle vehicle, float dirtLevel) { return invoke<void>(0x79D3B596FE44EE8BULL, vehicle, dirtLevel); }
     // 0x115722B1B9C14C1C build 811
     inline void SET_VEHICLE_FIXED(Vehicle vehicle) { return invoke<void>(0x115722B1B9C14C1CULL, vehicle); }
+    // 0xAB54A438726D25D5 build 811
+    inline void SET_VEHICLE_FORWARD_SPEED(Vehicle vehicle, float speed) { return invoke<void>(0xAB54A438726D25D5ULL, vehicle, speed); }
     // 0x95A88F0B409CDA47 build 811
     inline void SET_VEHICLE_NUMBER_PLATE_TEXT(Vehicle vehicle, const char* plateText) { return invoke<void>(0x95A88F0B409CDA47ULL, vehicle, plateText); }
     // 0x49733E92263139D1 build 811
     inline BOOL SET_VEHICLE_ON_GROUND_PROPERLY(Vehicle vehicle, float p1) { return invoke<BOOL>(0x49733E92263139D1ULL, vehicle, p1); }
 } // namespace VEHICLE
 namespace WEAPON {
+    // 0x5CEE3DF569CECAB0 build 811
+    inline BOOL DOES_WEAPON_TAKE_WEAPON_COMPONENT(Hash weaponHash, Hash componentHash) { return invoke<BOOL>(0x5CEE3DF569CECAB0ULL, weaponHash, componentHash); }
     // 0x2E1202248937775C build 811
     inline BOOL GET_AMMO_IN_CLIP(Ped ped, Hash weaponHash, int* ammo) { return invoke<BOOL>(0x2E1202248937775CULL, ped, weaponHash, ammo); }
     // 0x015A522136D7F951 build 811
     inline int GET_AMMO_IN_PED_WEAPON(Ped ped, Hash weaponhash) { return invoke<int>(0x015A522136D7F951ULL, ped, weaponhash); }
+    // 0x3A87E44BB9A01D54 build 811
+    inline BOOL GET_CURRENT_PED_WEAPON(Ped ped, Hash* weaponHash, BOOL doDeadCheck) { return invoke<BOOL>(0x3A87E44BB9A01D54ULL, ped, weaponHash, doDeadCheck); }
+    // 0x3B390A939AF0B5FC build 811
+    inline Entity GET_CURRENT_PED_WEAPON_ENTITY_INDEX(Ped ped, BOOL doDeadCheck) { return invoke<Entity>(0x3B390A939AF0B5FCULL, ped, doDeadCheck); }
+    // 0x2B9EEDC07BD06B9F build 811
+    inline int GET_PED_WEAPON_TINT_INDEX(Ped ped, Hash weaponHash) { return invoke<int>(0x2B9EEDC07BD06B9FULL, ped, weaponHash); }
     // 0x0A6DB4965674D243 build 811
     inline Hash GET_SELECTED_PED_WEAPON(Ped ped) { return invoke<Hash>(0x0A6DB4965674D243ULL, ped); }
+    // 0x3133B907D8B32053 build 811
+    inline float GET_WEAPON_DAMAGE(Hash weaponHash, Hash componentHash) { return invoke<float>(0x3133B907D8B32053ULL, weaponHash, componentHash); }
+    // 0x5DCF6C5CAB2E9BF7 build 811
+    inline int GET_WEAPON_TINT_COUNT(Hash weaponHash) { return invoke<int>(0x5DCF6C5CAB2E9BF7ULL, weaponHash); }
+    // 0xC3287EE3050FB74C build 811
+    inline Hash GET_WEAPONTYPE_GROUP(Hash weaponHash) { return invoke<Hash>(0xC3287EE3050FB74CULL, weaponHash); }
+    // 0xD966D51AA5B28BB9 build 811
+    inline void GIVE_WEAPON_COMPONENT_TO_PED(Ped ped, Hash weaponHash, Hash componentHash) { return invoke<void>(0xD966D51AA5B28BB9ULL, ped, weaponHash, componentHash); }
     // 0xBF0FD6E56C964FCB build 811
     inline void GIVE_WEAPON_TO_PED(Ped ped, Hash weaponHash, int ammoCount, BOOL isHidden, BOOL bForceInHand) { return invoke<void>(0xBF0FD6E56C964FCBULL, ped, weaponHash, ammoCount, isHidden, bForceInHand); }
+    // 0x8DECB02F88F428BC build 811
+    inline BOOL HAS_PED_GOT_WEAPON(Ped ped, Hash weaponHash, BOOL p2) { return invoke<BOOL>(0x8DECB02F88F428BCULL, ped, weaponHash, p2); }
+    // 0xC593212475FAE340 build 811
+    inline BOOL HAS_PED_GOT_WEAPON_COMPONENT(Ped ped, Hash weaponHash, Hash componentHash) { return invoke<BOOL>(0xC593212475FAE340ULL, ped, weaponHash, componentHash); }
+    // 0x36E353271F0E90EE build 811
+    inline BOOL HAS_WEAPON_ASSET_LOADED(Hash weaponHash) { return invoke<BOOL>(0x36E353271F0E90EEULL, weaponHash); }
     // 0x937C71165CF334B3 build 811
     inline BOOL IS_WEAPON_VALID(Hash weaponHash) { return invoke<BOOL>(0x937C71165CF334B3ULL, weaponHash); }
+    // 0x20AE33F3AC9C0033 build 811
+    inline BOOL MAKE_PED_RELOAD(Ped ped) { return invoke<BOOL>(0x20AE33F3AC9C0033ULL, ped); }
+    // 0xDCD2A934D65CB497 build 811
+    inline BOOL SET_AMMO_IN_CLIP(Ped ped, Hash weaponHash, int ammo) { return invoke<BOOL>(0xDCD2A934D65CB497ULL, ped, weaponHash, ammo); }
     // 0x14E56BC5B5DB6A19 build 811
     inline void SET_PED_AMMO(Ped ped, Hash weaponHash, int ammo, BOOL p3) { return invoke<void>(0x14E56BC5B5DB6A19ULL, ped, weaponHash, ammo, p3); }
     // 0x3EDCB0505123623B build 811
     inline void SET_PED_INFINITE_AMMO(Ped ped, BOOL toggle, Hash weaponHash) { return invoke<void>(0x3EDCB0505123623BULL, ped, toggle, weaponHash); }
     // 0x183DADC6AA953186 build 811
     inline void SET_PED_INFINITE_AMMO_CLIP(Ped ped, BOOL toggle) { return invoke<void>(0x183DADC6AA953186ULL, ped, toggle); }
+    // 0x50969B9B89ED5738 build 811
+    inline void SET_PED_WEAPON_TINT_INDEX(Ped ped, Hash weaponHash, int tintIndex) { return invoke<void>(0x50969B9B89ED5738ULL, ped, weaponHash, tintIndex); }
 } // namespace WEAPON
 namespace ZONE {
     // 0xCD90657D4C30E1CA build 811

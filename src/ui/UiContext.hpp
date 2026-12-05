@@ -10,7 +10,9 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace trainer::ui {
@@ -35,6 +37,11 @@ struct UiContext {
     std::function<void(const hud::HudProfile&)> saveProfile;
     std::function<void(const std::string&)> loadProfile;
     std::function<void(const std::string&)> deleteProfile;
+
+    std::string activeSettingsProfile;
+    std::vector<std::string> settingsProfileNames;
+    std::string settingsProfileStatus;
+    std::optional<std::pair<std::string, bool>> settingsProfileAction; // name, save
 };
 
 } // namespace trainer::ui

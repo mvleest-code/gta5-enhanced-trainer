@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "menu": { "toggleKey": "INSERT", "width": 900, "height": 600, "uiScale": 1.0 },
-  "hud": { "enabled": false, "profile": "Default" },
-  "gameplay": { "restoreOnDisable": true, "suspendDuringMissions": true },
+  "hud": { "enabled": false, "crosshair": true, "profile": "Default" },
+  "gameplay": { "restoreOnDisable": true, "suspendDuringMissions": false },
   "logging": { "level": "info", "maxFileSizeMB": 5, "maxFiles": 3 }
 }

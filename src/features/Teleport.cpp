@@ -87,7 +87,7 @@ bool FeatureManager::execTeleport(const Command& cmd, const TickContext& c, std:
         x = cmd.f[0];
         y = cmd.f[1];
         z = cmd.f[2];
-        hasZ = true;
+        hasZ = !cmd.flag;
     }
     if (!teleport::isWithinWorld(x, y, hasZ ? z : 0.0f)) {
         msg = "Ongeldige of te verre coordinaten";

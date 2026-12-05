@@ -33,6 +33,8 @@ const char* toggleName(Toggle t) {
     case Toggle::Invisible: return "Invisible";
     case Toggle::InfiniteAmmo: return "Infinite ammo";
     case Toggle::NoReload: return "No reload";
+    case Toggle::RapidFire: return "Snelvuur";
+    case Toggle::AutoParachute: return "Parachute automatisch aanvullen";
     case Toggle::VehicleGodMode: return "Vehicle god mode";
     case Toggle::FreezeClock: return "Freeze time";
     case Toggle::SlowMotion: return "Slow motion";
@@ -44,15 +46,21 @@ const char* commandTypeName(CommandType t) {
     switch (t) {
     case CommandType::SetToggle: return "Toggle";
     case CommandType::SetRunSpeed: return "Run speed";
+    case CommandType::SetRapidFireInterval: return "Rapid-fire interval";
     case CommandType::SetTimeScale: return "Time scale";
     case CommandType::HealPlayer: return "Heal player";
+    case CommandType::GiveParachute: return "Parachute geven";
     case CommandType::SetArmour: return "Set armour";
     case CommandType::ClearWanted: return "Clear wanted";
     case CommandType::SetWanted: return "Set wanted";
     case CommandType::Money: return "Money";
     case CommandType::GiveWeapon: return "Give weapon";
     case CommandType::GiveAllWeapons: return "Give all weapons";
+    case CommandType::UpgradeOwnedWeapons: return "Upgrade owned weapons";
+    case CommandType::FitWeaponComponent: return "Fit weapon component";
+    case CommandType::SetWeaponTint: return "Set weapon tint";
     case CommandType::RefillAmmo: return "Refill ammo";
+    case CommandType::BoostAircraft: return "Vluchtboost";
     case CommandType::RepairVehicle: return "Repair vehicle";
     case CommandType::WashVehicle: return "Wash vehicle";
     case CommandType::SpawnVehicle: return "Spawn vehicle";

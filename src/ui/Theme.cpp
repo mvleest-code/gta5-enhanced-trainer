@@ -7,22 +7,22 @@ namespace trainer::ui {
 void applyTheme(float scale) {
     ImGuiStyle style;
     ImGui::StyleColorsDark(&style);
-    style.WindowRounding = 8.0f;
-    style.ChildRounding = 6.0f;
-    style.FrameRounding = 5.0f;
-    style.PopupRounding = 6.0f;
-    style.GrabRounding = 4.0f;
-    style.TabRounding = 5.0f;
+    style.WindowRounding = 2.0f;
+    style.ChildRounding = 0.0f;
+    style.FrameRounding = 1.0f;
+    style.PopupRounding = 2.0f;
+    style.GrabRounding = 0.0f;
+    style.TabRounding = 0.0f;
     style.WindowPadding = {14, 12};
     style.FramePadding = {10, 6};
     style.ItemSpacing = {10, 8};
     style.WindowBorderSize = 1.0f;
 
     ImVec4* c = style.Colors;
-    const ImVec4 bg{0.07f, 0.08f, 0.10f, 0.96f};
-    const ImVec4 panel{0.11f, 0.12f, 0.15f, 1.0f};
-    const ImVec4 accent{0.35f, 0.63f, 0.94f, 1.0f};
-    const ImVec4 accentHover{0.45f, 0.70f, 0.98f, 1.0f};
+    const ImVec4 bg{0.06f, 0.07f, 0.08f, 0.96f};
+    const ImVec4 panel{0.10f, 0.11f, 0.12f, 1.0f};
+    const ImVec4 accent{0.66f, 0.46f, 0.23f, 1.0f};
+    const ImVec4 accentHover{0.94f, 0.73f, 0.43f, 1.0f};
     c[ImGuiCol_WindowBg] = bg;
     c[ImGuiCol_ChildBg] = panel;
     c[ImGuiCol_PopupBg] = {0.09f, 0.10f, 0.13f, 0.98f};
@@ -33,10 +33,10 @@ void applyTheme(float scale) {
     c[ImGuiCol_TitleBg] = bg;
     c[ImGuiCol_TitleBgActive] = {0.10f, 0.11f, 0.14f, 1.0f};
     c[ImGuiCol_Button] = {0.18f, 0.20f, 0.25f, 1.0f};
-    c[ImGuiCol_ButtonHovered] = {0.24f, 0.33f, 0.46f, 1.0f};
+    c[ImGuiCol_ButtonHovered] = {0.37f, 0.29f, 0.20f, 1.0f};
     c[ImGuiCol_ButtonActive] = accent;
-    c[ImGuiCol_Header] = {0.20f, 0.28f, 0.40f, 1.0f};
-    c[ImGuiCol_HeaderHovered] = {0.25f, 0.35f, 0.50f, 1.0f};
+    c[ImGuiCol_Header] = {0.41f, 0.31f, 0.20f, 1.0f};
+    c[ImGuiCol_HeaderHovered] = {0.53f, 0.39f, 0.24f, 1.0f};
     c[ImGuiCol_HeaderActive] = accent;
     c[ImGuiCol_CheckMark] = accentHover;
     c[ImGuiCol_SliderGrab] = accent;

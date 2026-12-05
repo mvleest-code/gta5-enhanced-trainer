@@ -64,7 +64,7 @@ bool wantsToDraw() {
     App& app = App::get();
     if (!gBackendsReady) return false;
     if (app.menuOpen()) return true;
-    return app.config().hud.enabled;
+    return app.hudOverlayEnabled();
 }
 
 bool buildFrame(float width, float height) {
@@ -121,13 +121,44 @@ bool buildFrame(float width, float height) {
     ImGui::NewFrame();
 
     if (ctx.config.hud.enabled || ctx.hudEditMode) hud::HudManager::get().draw(ctx, ctx.hudEditMode);
+    if (ctx.config.hud.crosshair && !ctx.menuOpen && ctx.snapshot->session == SessionState::StoryReady &&
+        ctx.snapshot->holdingWeapon && !ctx.snapshot->pauseMenu && !ctx.snapshot->cutscene &&
+        !ctx.snapshot->loading) {
+        ImDrawList* draw = ImGui::GetBackgroundDrawList();
+        const ImVec2 center{width * 0.5f, height * 0.5f};
+        const float scale = height / 720.0f;
+        const float radius = 15.0f * scale;
+        const float gap = 5.0f * scale;
+        const float outer = 21.0f * scale;
+        const ImVec2 axes[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        constexpr ImU32 outlineColor = IM_COL32(0, 0, 0, 115);
+        constexpr ImU32 crosshairColor = IM_COL32(255, 55, 55, 195);
+        for (const ImU32 color : {outlineColor, crosshairColor}) {
+            const bool outline = color == outlineColor;
+            const float thickness = (outline ? 3.5f : 1.5f) * scale;
+            draw->AddCircle(center, radius, color, 24, thickness);
+            draw->AddCircleFilled(center, (outline ? 4.0f : 2.6f) * scale, color, 12);
+            for (const ImVec2 axis : axes) {
+                draw->AddLine({center.x + axis.x * gap, center.y + axis.y * gap},
+                              {center.x + axis.x * outer, center.y + axis.y * outer}, color, thickness);
+            }
+        }
+    }
     if (ctx.menuOpen) {
+        auto profiles = app.settingsProfilesView();
+        ctx.activeSettingsProfile = std::move(profiles.active);
+        ctx.settingsProfileNames = std::move(profiles.names);
+        ctx.settingsProfileStatus = std::move(profiles.status);
         ui::drawTrainerMenu(ctx);
         hud::HudEditor::get().drawOverlay(ctx);
     }
     ImGui::Render();
 
     if (ctx.configChanged) app.updateConfig(ctx.config);
+    if (ctx.settingsProfileAction) {
+        const auto& [name, save] = *ctx.settingsProfileAction;
+        app.requestSettingsProfile(name, save);
+    }
     if (ctx.menuOpen != app.menuOpen()) {
         app.setMenuOpen(ctx.menuOpen);
         if (!ctx.menuOpen) input::releaseCapture();

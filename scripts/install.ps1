@@ -132,7 +132,7 @@ $manifest = [ordered]@{
     gameBuild = $exe.VersionInfo.FileVersion
     files     = @($installed | Where-Object { $_ -match '\.(asi|pdb)$' } | ForEach-Object {
         [ordered]@{ path = $_; sha256 = if (Test-Path $_) { (Get-FileHash $_).Hash } else { $null } } })
-    userFiles = @('CustomTrainer/config.json', 'CustomTrainer/profiles', 'CustomTrainer/logs')
+    userFiles = @('CustomTrainer/config.json', 'CustomTrainer/settings-profiles.json', 'CustomTrainer/profiles', 'CustomTrainer/logs')
 }
 if ($PSCmdlet.ShouldProcess((Join-Path $dataDir 'install-manifest.json'), 'Write manifest')) {
     New-Item -ItemType Directory -Force $dataDir | Out-Null

@@ -1,8 +1,10 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace trainer {
 
@@ -13,9 +15,16 @@ enum class Character { Unknown, Michael, Franklin, Trevor };
 const char* characterName(Character c);
 
 // Continuous (per-tick) features owned by the game thread.
+inline constexpr int kMinRapidFireIntervalMs = 0;
+inline constexpr int kMaxRapidFireIntervalMs = 500;
+inline constexpr int kDefaultRapidFireIntervalMs = 0;
+inline constexpr int kMinFlightBoost = 5; // m/s added per activation
+inline constexpr int kMaxFlightBoost = 150;
+inline constexpr int kDefaultFlightBoost = 90;
+
 enum class Toggle : int {
     GodMode, InfiniteStamina, NeverWanted, SuperJump, FastRun, Invisible,
-    InfiniteAmmo, NoReload, VehicleGodMode, FreezeClock, SlowMotion,
+    InfiniteAmmo, NoReload, VehicleGodMode, FreezeClock, SlowMotion, RapidFire, AutoParachute,
     Count
 };
 inline constexpr int kToggleCount = static_cast<int>(Toggle::Count);
@@ -34,6 +43,9 @@ struct WeaponInfo {
     std::string label;         // from catalog when known, else hex
     std::optional<int> clipAmmo;
     std::optional<int> totalAmmo;
+    int tintCount = 0;
+    int tint = 0;
+    std::vector<int> availableUpgrades;
 };
 
 // Immutable, copyable value published by the game thread for the render thread.
@@ -49,6 +61,7 @@ struct GameSnapshot {
     bool pauseMenu = false;
     bool loading = false;
     bool onMission = false;
+    bool holdingWeapon = false;
 
     Character character = Character::Unknown;
     std::optional<int> health, maxHealth, armour, maxArmour;
@@ -59,6 +72,8 @@ struct GameSnapshot {
     bool inVehicle = false;
     std::optional<float> speedMs;
     std::optional<VehicleInfo> vehicle;
+    // Estimated stock speeds in km/h, indexed by catalog::vehicles().
+    std::shared_ptr<const std::vector<float>> vehicleTopSpeeds;
     std::optional<WeaponInfo> weapon;
     std::optional<int> clockHours, clockMinutes;
     std::string street, zone;
@@ -66,6 +81,7 @@ struct GameSnapshot {
     std::array<bool, kToggleCount> toggles{};
     float runSpeedMultiplier = 1.0f;
     float timeScale = 1.0f;
+    int rapidFireIntervalMs = kDefaultRapidFireIntervalMs;
     int spawnedVehicleCount = 0;
     bool waypointActive = false;
 };

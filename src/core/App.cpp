@@ -1,5 +1,6 @@
 #include "core/App.hpp"
 
+#include "core/Catalog.hpp"
 #include "core/Logger.hpp"
 #include "features/FeatureManager.hpp"
 #include "game/Compatibility.hpp"
@@ -47,6 +48,11 @@ void App::setMenuOpen(bool open) {
 TrainerConfig App::config() const {
     std::lock_guard lock(configMutex_);
     return config_;
+}
+
+bool App::hudOverlayEnabled() const {
+    std::lock_guard lock(configMutex_);
+    return config_.hud.enabled || config_.hud.crosshair;
 }
 
 void App::updateConfig(const TrainerConfig& c) {
@@ -211,7 +217,10 @@ void App::initOnScriptThread() {
     if (!std::filesystem::exists(profilePath("Default"), ec))
         writeFileAtomic(profilePath("Default"), hud::serializeProfile(hud::defaultProfile()));
     refreshProfileList();
-    requestProfileLoad(cfg.config.hud.profile);
+    loadSettingsProfiles();
+    settingsProfiles_.try_emplace("Standaard", SettingsProfile{config()});
+    log::setLevel(log::parseLevel(config().logging.level));
+    requestProfileLoad(config().hud.profile);
 }
 
 void App::scriptMain() {
@@ -228,17 +237,23 @@ void App::scriptMain() {
 
     SessionGuard guard;
     features::FeatureManager features;
+    if (const auto it = settingsProfiles_.find(activeSettingsProfile_); it != settingsProfiles_.end())
+        features.applySettings(it->second.toggles, it->second.runSpeed, it->second.timeScale,
+                               it->second.rapidFireIntervalMs);
     features::TickContext ctx;
     GameSnapshot snap;
+    std::vector<float> vehicleTopSpeeds;
     std::uint64_t generation = 0;
     std::uint32_t lastFast = 0, lastSlow = 0;
     bool rendererInstallTried = false;
     SessionState lastState = SessionState::NotReady;
     bool missionPaused = false;
+    bool wasShowingOverlay = false;
 
     for (;;) {
         const SessionProbe probe = bridge::probeSession(build.supported);
-        if (guard.update(probe)) {
+        const bool sessionChanged = guard.update(probe);
+        if (sessionChanged) {
             log::info("session: {} ({})", sessionStateName(guard.state()), guard.reason());
             if (guard.multiplayerDetected()) log::warn("multiplayer signal detected - all features blocked");
         }
@@ -269,36 +284,50 @@ void App::scriptMain() {
         if (ctxOk && menuOpen()) bridge::disableGameControls();
 
         if (ctxOk && !blockForMission) {
-            features.tick(ctx, commands_);
+            features.tick(ctx, commands_, menuOpen());
             for (const Command& cmd : commands_.drain(8)) {
                 // Re-validate right before each write.
                 if (!bridge::buildTickContext(ctx)) {
+                    ctxOk = false;
                     commands_.complete(cmd.id, false, "Speler niet geldig");
                     continue;
                 }
                 features.execute(cmd, ctx, commands_);
             }
         }
+        if (ctxOk && commands_.size() == 0) processSettingsProfile(features);
 
         const std::uint32_t now = tickMs();
-        if (now - lastFast >= kFastSnapshotMs) {
-            const bool slow = now - lastSlow >= kSlowSnapshotMs;
+        const bool showingOverlay = menuOpen() || cfg.hud.enabled;
+        const bool openingOverlay = showingOverlay && !wasShowingOverlay;
+        if (sessionChanged || openingOverlay ||
+            ((showingOverlay || cfg.hud.crosshair) && now - lastFast >= kFastSnapshotMs)) {
+            const bool slow = openingOverlay || now - lastSlow >= kSlowSnapshotMs;
             snap.generation = ++generation;
             snap.gameTimerMs = probe.nowMs;
             snap.session = guard.state();
             snap.sessionReason = blockForMission ? "missie actief (gepauzeerd)" : guard.reason();
-            bridge::fillDisplayFlags(snap);
-            if (ctxOk) {
-                bridge::fillSnapshot(snap, ctx, slow);
-            } else {
-                snap.health.reset(); snap.maxHealth.reset(); snap.armour.reset(); snap.speedMs.reset();
-                snap.vehicle.reset(); snap.weapon.reset(); snap.position.reset(); snap.inVehicle = false;
+            if (showingOverlay || cfg.hud.crosshair) bridge::fillDisplayFlags(snap);
+            snap.holdingWeapon = cfg.hud.crosshair && ctxOk && bridge::isHoldingWeapon(ctx);
+            if (showingOverlay) {
+                if (ctxOk) {
+                    bridge::fillSnapshot(snap, ctx, slow);
+                    if (menuOpen() && !snap.vehicleTopSpeeds) {
+                        bridge::readVehicleTopSpeeds(vehicleTopSpeeds);
+                        if (vehicleTopSpeeds.size() == catalog::vehicles().size())
+                            snap.vehicleTopSpeeds = std::make_shared<const std::vector<float>>(std::move(vehicleTopSpeeds));
+                    }
+                } else {
+                    snap.health.reset(); snap.maxHealth.reset(); snap.armour.reset(); snap.speedMs.reset();
+                    snap.vehicle.reset(); snap.weapon.reset(); snap.position.reset(); snap.inVehicle = false;
+                }
+                features.fillSnapshot(snap);
+                if (slow) lastSlow = now;
             }
-            features.fillSnapshot(snap);
-            snapshot_.store(std::make_shared<const GameSnapshot>(snap));
             lastFast = now;
-            if (slow) lastSlow = now;
+            snapshot_.store(std::make_shared<const GameSnapshot>(snap));
         }
+        wasShowingOverlay = showingOverlay;
 
         processIo(); // cheap unless a save/load was requested
         scriptWait(0);

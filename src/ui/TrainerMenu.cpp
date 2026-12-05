@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace trainer::ui {
 namespace {
@@ -29,16 +31,23 @@ struct MenuState {
     std::string moneyConfirmText;
     // weapons / vehicles search
     char weaponFilter[32] = "";
+    bool fitWeaponUpgrades = true;
     char vehicleFilter[32] = "";
+    int vehicleSort = 0;
+    std::string_view vehicleGroup;
+    std::string_view vehicleCategory;
     char customModel[33] = "";
     char plate[9] = "";
     bool warpIn = true;
+    int flightBoost = kDefaultFlightBoost;
     int primary = -1, secondary = -1;
     // teleport
     float tp[3] = {0, 0, 0};
+    char locationFilter[64] = "";
     // world
     int hour = 12, minute = 0;
-    float runSpeed = 1.3f, timeScale = 0.5f;
+    std::string displayedSettingsProfile;
+    char settingsProfileName[49] = "";
     int armour = 100, wanted = 0;
 };
 MenuState& M() {
@@ -138,10 +147,11 @@ void pagePlayer(UiContext& c) {
     toggleRow(c, Toggle::FastRun);
     ImGui::SameLine();
     ImGui::SetNextItemWidth(160);
-    if (ImGui::SliderFloat("##run", &m.runSpeed, 1.0f, 1.49f, "x%.2f")) {
+    float runSpeed = std::clamp(s.runSpeedMultiplier, 1.0f, 1.49f);
+    if (ImGui::SliderFloat("##run", &runSpeed, 1.0f, 1.49f, "x%.2f")) {
         Command cmd;
         cmd.type = CommandType::SetRunSpeed;
-        cmd.f[0] = m.runSpeed;
+        cmd.f[0] = runSpeed;
         send(c, std::move(cmd));
     }
     toggleRow(c, Toggle::Invisible);
@@ -167,6 +177,10 @@ void pagePlayer(UiContext& c) {
         cmd.i[0] = m.armour;
         send(c, std::move(cmd));
     }
+
+    if (ImGui::Button("Parachute geven")) sendSimple(c, CommandType::GiveParachute);
+    ImGui::SameLine();
+    toggleRow(c, Toggle::AutoParachute, "Vult je parachute aan zodra je er weer een kunt dragen.");
 
     ImGui::SeparatorText("Wanted level");
     ImGui::Text("Huidig: %d", s.wantedLevel.value_or(0));
@@ -261,10 +275,60 @@ void pageWeapons(UiContext& c) {
     toggleRow(c, Toggle::InfiniteAmmo);
     ImGui::SameLine();
     toggleRow(c, Toggle::NoReload);
-    if (ImGui::Button("Alle wapens geven")) sendSimple(c, CommandType::GiveAllWeapons);
+    toggleRow(c, Toggle::RapidFire, "Houd de schietknop ingedrukt voor snelvuur met gewone vuurwapens.");
+    ImGui::SetNextItemWidth(200);
+    int intervalMs = c.snapshot->rapidFireIntervalMs;
+    if (ImGui::SliderInt("Snelvuurinterval", &intervalMs, kMinRapidFireIntervalMs,
+                         kMaxRapidFireIntervalMs, intervalMs == 0 ? "Maximaal" : "%d ms", ImGuiSliderFlags_AlwaysClamp)) {
+        Command cmd;
+        cmd.type = CommandType::SetRapidFireInterval;
+        cmd.i[0] = intervalMs;
+        send(c, std::move(cmd));
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Maximaal vuurt eenmaal per gameframe. Een hoger interval vertraagt het snelvuur.");
+    ImGui::Checkbox("Upgrades monteren bij geven", &m.fitWeaponUpgrades);
+    if (ImGui::Button("Alle wapens geven")) {
+        Command cmd;
+        cmd.type = CommandType::GiveAllWeapons;
+        cmd.flag = m.fitWeaponUpgrades;
+        send(c, std::move(cmd));
+    }
     ImGui::SameLine();
+    if (ImGui::Button("Wapens in bezit upgraden")) sendSimple(c, CommandType::UpgradeOwnedWeapons);
+    if (s.weapon) {
+        ImGui::SeparatorText("Wapen in hand");
+        ImGui::TextUnformatted(s.weapon->label.c_str());
+        const auto chooseUpgrade = [&](CommandType type, int index) {
+            Command cmd;
+            cmd.type = type;
+            cmd.weaponHash = s.weapon->hash;
+            cmd.i[0] = index;
+            send(c, std::move(cmd));
+        };
+        const auto upgrades = catalog::weaponUpgrades(s.weapon->hash);
+        if (!s.weapon->availableUpgrades.empty() &&
+            ImGui::BeginCombo("Onderdelen", "Kies een onderdeel", ImGuiComboFlags_HeightLarge)) {
+            for (const int i : s.weapon->availableUpgrades) {
+                ImGui::PushID(i);
+                if (ImGui::Selectable(upgrades[i].label))
+                    chooseUpgrade(CommandType::FitWeaponComponent, i);
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        if (s.weapon->tintCount > 1) {
+            const auto current = std::to_string(s.weapon->tint + 1);
+            if (ImGui::BeginCombo("Kleur", current.c_str())) {
+                for (int i = 0; i < s.weapon->tintCount; ++i) {
+                    const auto label = std::to_string(i + 1);
+                    if (ImGui::Selectable(label.c_str(), i == s.weapon->tint))
+                        chooseUpgrade(CommandType::SetWeaponTint, i);
+                }
+                ImGui::EndCombo();
+            }
+        }
+    }
     if (ImGui::Button("Ammo bijvullen (huidig wapen)")) sendSimple(c, CommandType::RefillAmmo);
-    if (s.weapon) ImGui::TextDisabled("In hand: %s", s.weapon->label.c_str());
     ImGui::SeparatorText("Wapen geven");
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##wf", "zoeken...", m.weaponFilter, sizeof(m.weaponFilter));
@@ -276,6 +340,7 @@ void pageWeapons(UiContext& c) {
                 Command cmd;
                 cmd.type = CommandType::GiveWeapon;
                 cmd.text = std::string(w.name);
+                cmd.flag = m.fitWeaponUpgrades;
                 send(c, std::move(cmd));
             }
             ImGui::PopID();
@@ -295,6 +360,21 @@ void pageVehicles(UiContext& c) {
     ImGui::SameLine();
     toggleRow(c, Toggle::VehicleGodMode, "Alleen voor het voertuig dat je bestuurt.");
     if (!s.inVehicle) ImGui::TextDisabled("Repair/Wash: stap eerst in een voertuig.");
+
+    ImGui::SetNextItemWidth(200);
+    ImGui::SliderInt("Booststerkte", &m.flightBoost, kMinFlightBoost, kMaxFlightBoost,
+                     "+%d m/s", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::BeginDisabled(!s.inVehicle);
+    if (ImGui::Button("Vluchtboost")) {
+        Command cmd;
+        cmd.type = CommandType::BoostAircraft;
+        cmd.i[0] = m.flightBoost;
+        send(c, std::move(cmd));
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("Extra snelheid terwijl je een vliegtuig of helikopter bestuurt in de lucht.");
+    }
 
     ImGui::SeparatorText("Spawnen");
     ImGui::Checkbox("Direct instappen", &m.warpIn);
@@ -331,24 +411,109 @@ void pageVehicles(UiContext& c) {
     std::snprintf(label, sizeof(label), "Gespawnde voertuigen opruimen (%d)", s.spawnedVehicleCount);
     if (ImGui::Button(label)) sendSimple(c, CommandType::DeleteSpawnedVehicles);
     ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##vf", "zoeken...", m.vehicleFilter, sizeof(m.vehicleFilter));
-    if (ImGui::BeginChild("vehicles", {0, 0}, ImGuiChildFlags_Borders)) {
-        if (ImGui::BeginTable("vt", 2, ImGuiTableFlags_RowBg)) {
-            for (const auto& v : catalog::vehicles()) {
-                if (!containsCI(v.label, m.vehicleFilter) && !containsCI(v.category, m.vehicleFilter) && !containsCI(v.model, m.vehicleFilter))
-                    continue;
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::PushID(v.model.data());
-                if (ImGui::Selectable(std::string(v.label).c_str(), false, ImGuiSelectableFlags_SpanAllColumns)) spawn(std::string(v.model));
-                ImGui::PopID();
-                ImGui::TableNextColumn();
-                ImGui::TextDisabled("%.*s", static_cast<int>(v.category.size()), v.category.data());
+    ImGui::InputTextWithHint("##vf", "Zoek op naam, model of type", m.vehicleFilter, sizeof(m.vehicleFilter));
+    constexpr const char* groups[] = {
+        "Alles", "Weg", "Motoren en fietsen", "Water", "Lucht", "Aanhangers", "Spoor", "Speciaal"
+    };
+    const auto models = catalog::vehicles();
+    const auto topSpeed = [&](const catalog::VehicleEntry* vehicle) {
+        return s.vehicleTopSpeeds ? (*s.vehicleTopSpeeds)[vehicle - models.data()] : 0.0f;
+    };
+    if (ImGui::BeginTabBar("vehicleGroups", ImGuiTabBarFlags_FittingPolicyScroll)) {
+        for (const char* group : groups) {
+            if (!ImGui::BeginTabItem(group)) continue;
+            const bool showAll = group == groups[0];
+            if (m.vehicleGroup != group) {
+                m.vehicleGroup = group;
+                m.vehicleCategory = {};
             }
-            ImGui::EndTable();
+            ImGui::SetNextItemWidth(160);
+            if (ImGui::BeginCombo("Type", m.vehicleCategory.empty() ? "Alle types" : m.vehicleCategory.data())) {
+                std::vector<std::string_view> categories;
+                for (const auto& vehicle : models) {
+                    if (showAll || vehicle.group == group) categories.push_back(vehicle.category);
+                }
+                std::sort(categories.begin(), categories.end());
+                categories.erase(std::unique(categories.begin(), categories.end()), categories.end());
+                if (ImGui::Selectable("Alle types", m.vehicleCategory.empty())) m.vehicleCategory = {};
+                for (const auto category : categories) {
+                    if (ImGui::Selectable(category.data(), m.vehicleCategory == category)) m.vehicleCategory = category;
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(170);
+            ImGui::Combo("Sorteren", &m.vehicleSort, "Standaard\0Snelste eerst\0Langzaamste eerst\0");
+
+            std::vector<const catalog::VehicleEntry*> matches;
+            for (const auto& vehicle : models) {
+                if (!showAll && vehicle.group != group) continue;
+                if (!m.vehicleCategory.empty() && vehicle.category != m.vehicleCategory) continue;
+                if (containsCI(vehicle.label, m.vehicleFilter) ||
+                    containsCI(vehicle.model, m.vehicleFilter) ||
+                    containsCI(vehicle.category, m.vehicleFilter)) {
+                    matches.push_back(&vehicle);
+                }
+            }
+            if (m.vehicleSort != 0 && s.vehicleTopSpeeds) {
+                const bool fastestFirst = m.vehicleSort == 1;
+                std::stable_sort(matches.begin(), matches.end(), [&](const auto* a, const auto* b) {
+                    const float speedA = topSpeed(a);
+                    const float speedB = topSpeed(b);
+                    if (speedA == 0.0f || speedB == 0.0f) return speedA > speedB;
+                    return fastestFirst ? speedA > speedB : speedA < speedB;
+                });
+            }
+
+            if (ImGui::BeginChild("vehicles", {0, 0}, ImGuiChildFlags_Borders)) {
+                if (matches.empty()) ImGui::TextDisabled("Geen voertuigen gevonden.");
+                if (ImGui::BeginTable("vt", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+                    ImGui::TableSetupColumn("Voertuig");
+                    ImGui::TableSetupColumn("Modelnaam");
+                    ImGui::TableSetupColumn("Type");
+                    ImGui::TableSetupColumn("Top (km/u)", ImGuiTableColumnFlags_WidthFixed);
+                    ImGui::TableHeadersRow();
+
+                    ImGuiListClipper clipper;
+                    clipper.Begin(static_cast<int>(matches.size()));
+                    while (clipper.Step()) {
+                        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+                            const auto& vehicle = *matches[i];
+                            ImGui::TableNextRow();
+                            ImGui::TableNextColumn();
+                            ImGui::PushID(vehicle.model.data());
+                            if (ImGui::Selectable(vehicle.label.data(), false, ImGuiSelectableFlags_SpanAllColumns)) {
+                                spawn(std::string(vehicle.model));
+                            }
+                            ImGui::PopID();
+                            ImGui::TableNextColumn();
+                            ImGui::TextDisabled("%s", vehicle.model.data());
+                            ImGui::TableNextColumn();
+                            ImGui::TextDisabled("%s", vehicle.category.data());
+                            ImGui::TableNextColumn();
+                            const float speed = topSpeed(&vehicle);
+                            if (speed > 0.0f) {
+                                const float rounded = std::round(speed);
+                                const ImVec4 color = rounded < 100 ? ImVec4(0.55f, 0.75f, 1.0f, 1.0f)
+                                    : rounded < 160 ? ImVec4(0.55f, 0.85f, 0.60f, 1.0f)
+                                    : rounded < 220 ? ImVec4(1.0f, 0.73f, 0.42f, 1.0f)
+                                    : ImVec4(0.85f, 0.69f, 1.0f, 1.0f);
+                                ImGui::TextColored(color, "%.0f", rounded);
+                                if (ImGui::IsItemHovered())
+                                    ImGui::SetTooltip("Geschatte topsnelheid zonder upgrades");
+                            } else {
+                                ImGui::TextDisabled("-");
+                            }
+                        }
+                    }
+                    ImGui::EndTable();
+                }
+            }
+            ImGui::EndChild();
+            ImGui::EndTabItem();
         }
+        ImGui::EndTabBar();
     }
-    ImGui::EndChild();
 }
 
 void pageTeleport(UiContext& c) {
@@ -377,17 +542,49 @@ void pageTeleport(UiContext& c) {
         std::copy(std::begin(m.tp), std::end(m.tp), cmd.f);
         send(c, std::move(cmd));
     }
-    ImGui::SeparatorText("Locaties");
-    for (const auto& l : catalog::locations()) {
-        if (ImGui::Selectable(std::string(l.label).c_str())) {
-            Command cmd;
-            cmd.type = CommandType::TeleportCoords;
-            cmd.f[0] = l.x;
-            cmd.f[1] = l.y;
-            cmd.f[2] = l.z;
-            send(c, std::move(cmd));
+    ImGui::SeparatorText("Bestemmingen");
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##locationFilter", "Zoek een locatie", m.locationFilter, sizeof(m.locationFilter));
+
+    const auto teleportTo = [&c](float x, float y, float z, bool requireGround) {
+        Command cmd;
+        cmd.type = CommandType::TeleportCoords;
+        cmd.f[0] = x;
+        cmd.f[1] = y;
+        cmd.f[2] = z;
+        cmd.flag = requireGround;
+        send(c, std::move(cmd));
+    };
+    const auto drawLocations = [&](std::span<const catalog::LocationEntry> locations, bool requireGround = false) {
+        for (const auto& location : locations) {
+            if (!containsCI(location.label, m.locationFilter)) continue;
+            if (ImGui::Selectable(std::string(location.label).c_str()))
+                teleportTo(location.x, location.y, location.z, requireGround);
         }
+    };
+    ImGui::SeparatorText("Ammu-Nation");
+    drawLocations(catalog::ammuNationLocations());
+    ImGui::SeparatorText("Stripclubs");
+    drawLocations(catalog::stripClubs(), true);
+    ImGui::SeparatorText("Koopbare panden");
+    ImGui::TextDisabled("Koop bij het bord met het juiste personage zodra het pand beschikbaar is.");
+    if (ImGui::BeginTable("properties", 2, ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("Pand");
+        ImGui::TableSetupColumn("Koper", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableHeadersRow();
+        for (const auto& property : catalog::properties()) {
+            if (!containsCI(property.label, m.locationFilter)) continue;
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            if (ImGui::Selectable(property.label, false, ImGuiSelectableFlags_SpanAllColumns))
+                teleportTo(property.x, property.y, 0.0f, true);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%s", property.buyers);
+        }
+        ImGui::EndTable();
     }
+    ImGui::SeparatorText("Schuilplaatsen en andere locaties");
+    drawLocations(catalog::locations());
 }
 
 void pageWorld(UiContext& c) {
@@ -412,10 +609,11 @@ void pageWorld(UiContext& c) {
     toggleRow(c, Toggle::SlowMotion);
     ImGui::SameLine();
     ImGui::SetNextItemWidth(160);
-    if (ImGui::SliderFloat("##ts", &m.timeScale, 0.1f, 1.0f, "x%.2f")) {
+    float timeScale = c.snapshot->timeScale;
+    if (ImGui::SliderFloat("##ts", &timeScale, 0.1f, 1.0f, "x%.2f")) {
         Command cmd;
         cmd.type = CommandType::SetTimeScale;
-        cmd.f[0] = m.timeScale;
+        cmd.f[0] = timeScale;
         send(c, std::move(cmd));
     }
     ImGui::SeparatorText("Weer");
@@ -433,6 +631,7 @@ void pageWorld(UiContext& c) {
 }
 
 void pageSettings(UiContext& c) {
+    if (ImGui::Checkbox("Richtkruis bij wapen in hand", &c.config.hud.crosshair)) c.configChanged = true;
     ImGui::SeparatorText("Menu");
     const auto names = allowedHotkeyNames();
     if (ImGui::BeginCombo("Menu-toets", c.config.menu.toggleKey.c_str())) {
@@ -498,6 +697,43 @@ void pageDiagnostics(UiContext& c) {
 
 void footer(UiContext& c) {
     ImGui::Separator();
+    ImGui::BeginDisabled(c.snapshot->session != SessionState::StoryReady);
+    ImGui::SetNextItemWidth(160.0f * c.config.menu.uiScale);
+    if (ImGui::BeginCombo("##settingsProfiles", c.activeSettingsProfile.c_str())) {
+        for (const auto& name : c.settingsProfileNames) {
+            const bool active = name == c.activeSettingsProfile;
+            if (ImGui::Selectable(name.c_str(), active) && !active)
+                c.settingsProfileAction.emplace(name, false);
+            if (active) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Instellingenprofiel wisselen");
+    ImGui::SameLine();
+    if (ImGui::Button("Profiel opslaan"))
+        c.settingsProfileAction.emplace(c.activeSettingsProfile, true);
+    ImGui::SameLine();
+    if (ImGui::Button("Opslaan als...")) {
+        M().settingsProfileName[0] = '\0';
+        ImGui::OpenPopup("Nieuw instellingenprofiel");
+    }
+    if (ImGui::BeginPopup("Nieuw instellingenprofiel")) {
+        auto& name = M().settingsProfileName;
+        ImGui::InputTextWithHint("##settingsProfileName", "Profielnaam", name, sizeof(name));
+        const bool exists = std::find(c.settingsProfileNames.begin(), c.settingsProfileNames.end(), name) !=
+                            c.settingsProfileNames.end();
+        if (exists) ImGui::TextDisabled("Deze profielnaam bestaat al");
+        ImGui::BeginDisabled(exists || !hud::isSafeProfileName(name) ||
+                             std::string_view(name).find_first_not_of(' ') == std::string_view::npos);
+        if (ImGui::Button("Opslaan")) {
+            c.settingsProfileAction.emplace(name, true);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        ImGui::EndPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::TextDisabled("%s", c.settingsProfileStatus.c_str());
     const MenuState& m = M();
     std::string last = "-";
     ImVec4 col{0.75f, 0.77f, 0.80f, 1};
@@ -522,23 +758,30 @@ void footer(UiContext& c) {
 void drawTrainerMenu(UiContext& c) {
     MenuState& m = M();
     const float scale = c.config.menu.uiScale;
+    const bool switched = !m.displayedSettingsProfile.empty() && m.displayedSettingsProfile != c.activeSettingsProfile;
+    m.displayedSettingsProfile = c.activeSettingsProfile;
     ImGui::SetNextWindowSize({std::min(c.config.menu.width * scale, c.viewportW * 0.95f), std::min(c.config.menu.height * scale, c.viewportH * 0.95f)},
-                             ImGuiCond_FirstUseEver);
+                             switched ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos({c.viewportW * 0.5f, c.viewportH * 0.5f}, ImGuiCond_FirstUseEver, {0.5f, 0.5f});
     bool open = true;
-    if (!ImGui::Begin("CUSTOM TRAINER   |   GTA V ENHANCED - STORY MODE", &open, ImGuiWindowFlags_NoCollapse)) {
+    if (!ImGui::Begin("mvleest-code trainer###CustomTrainer", &open, ImGuiWindowFlags_NoCollapse)) {
         ImGui::End();
         if (!open) c.menuOpen = false;
         return;
     }
     if (!open) c.menuOpen = false;
 
-    const float footerH = ImGui::GetFrameHeightWithSpacing() * 2.2f;
-    ImGui::BeginChild("nav", {170 * scale, -footerH}, ImGuiChildFlags_Borders);
-    for (int i = 0; i < static_cast<int>(Page::Count); ++i)
-        if (ImGui::Selectable(kPageNames[i], m.page == static_cast<Page>(i))) m.page = static_cast<Page>(i);
-    ImGui::EndChild();
-    ImGui::SameLine();
+    const float footerH = ImGui::GetFrameHeightWithSpacing() * 4.2f;
+    const int columns = ImGui::GetContentRegionAvail().x >= 630.0f * scale ? 5 : 3;
+    if (ImGui::BeginTable("navigation", columns, ImGuiTableFlags_SizingStretchSame)) {
+        for (int i = 0; i < static_cast<int>(Page::Count); ++i) {
+            ImGui::TableNextColumn();
+            const bool selected = m.page == static_cast<Page>(i);
+            if (ImGui::Selectable(kPageNames[i], selected, ImGuiSelectableFlags_None,
+                                  {0, ImGui::GetFrameHeight()})) m.page = static_cast<Page>(i);
+        }
+        ImGui::EndTable();
+    }
     ImGui::BeginChild("page", {0, -footerH}, ImGuiChildFlags_Borders);
 
     const bool ready = gameplayReady(c);

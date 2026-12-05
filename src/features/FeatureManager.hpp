@@ -26,7 +26,7 @@ struct TickContext {
 class FeatureManager {
 public:
     // Called every tick while the session is StoryReady.
-    void tick(const TickContext& ctx, CommandQueue& queue);
+    void tick(const TickContext& ctx, CommandQueue& queue, bool menuOpen);
     // Executes (or starts, for async commands) one command.
     void execute(const Command& cmd, const TickContext& ctx, CommandQueue& queue);
     // Session left StoryReady (loading, switch, death, multiplayer, shutdown):
@@ -37,6 +37,7 @@ public:
     void restoreDefaults(const TickContext* ctx);
 
     void fillSnapshot(GameSnapshot& s) const;
+    void applySettings(const std::array<bool, kToggleCount>& toggles, float runSpeed, float timeScale, int rapidFireIntervalMs);
     bool toggle(Toggle t) const { return toggles_[static_cast<int>(t)]; }
 
 private:
@@ -46,6 +47,7 @@ private:
     bool execPlayer(const Command& cmd, const TickContext& ctx, std::string& msg, bool& handled);
     // --- Weapons.cpp
     void tickWeapons(const TickContext& ctx);
+    void tickRapidFire(const TickContext& ctx, bool menuOpen);
     void revertWeapons();
     bool execWeapons(const Command& cmd, const TickContext& ctx, std::string& msg, bool& handled);
     // --- Vehicle.cpp
@@ -71,9 +73,12 @@ private:
     float timeScale_ = 0.5f;         // desired slow-motion scale (0.1 .. 1.0)
 
     // Bookkeeping of what we changed, per entity handle
+    std::optional<std::uint32_t> lastParachuteCheckMs_;
     int godPed_ = 0;                 // ped we made invincible
     int invisiblePed_ = 0;           // ped we made invisible
     int noReloadPed_ = 0;
+    int rapidFireIntervalMs_ = kDefaultRapidFireIntervalMs;
+    std::optional<std::uint32_t> lastRapidShotMs_;
     std::vector<std::uint32_t> infiniteAmmoWeapons_;
     int infiniteAmmoPed_ = 0;
     int godVehicle_ = 0;             // vehicle we made invincible
@@ -93,6 +98,13 @@ private:
     };
     std::optional<SpawnJob> spawn_;
     std::vector<int> spawnedVehicles_;
+    struct VehicleOccupancy {
+        int ped = 0;
+        int vehicle = 0;
+        std::uint32_t model = 0;
+        std::optional<std::uint32_t> exitInputMs;
+    };
+    VehicleOccupancy vehicleOccupancy_;
 
     // Async teleport
     struct TeleportJob {

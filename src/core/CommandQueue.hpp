@@ -14,15 +14,21 @@ namespace trainer {
 enum class CommandType {
     SetToggle,          // toggle, flag
     SetRunSpeed,        // f[0]
+    SetRapidFireInterval, // i[0], in milliseconds
     SetTimeScale,       // f[0]
     HealPlayer,
+    GiveParachute,
     SetArmour,          // i[0]
     ClearWanted,
     SetWanted,          // i[0]
     Money,              // moneyOp, amount
-    GiveWeapon,         // text
-    GiveAllWeapons,
+    GiveWeapon,         // text, flag = fit upgrades
+    GiveAllWeapons,     // flag = fit upgrades
+    UpgradeOwnedWeapons,
+    FitWeaponComponent, // weaponHash, i[0] = catalog index
+    SetWeaponTint,      // weaponHash, i[0] = tint index
     RefillAmmo,
+    BoostAircraft,      // i[0], in m/s
     RepairVehicle,
     WashVehicle,
     SpawnVehicle,       // text=model, flag=warp into, i[0]/i[1]=colours (-1 = keep), text2=plate
@@ -31,7 +37,7 @@ enum class CommandType {
     SetWeather,         // text
     ClearWeather,
     TeleportWaypoint,
-    TeleportCoords,     // f[0..2]
+    TeleportCoords,     // f[0..2], flag = require ground probe (no fallback altitude)
     RestoreDefaults,
 };
 const char* commandTypeName(CommandType t);
@@ -41,6 +47,7 @@ struct Command {
     CommandType type = CommandType::HealPlayer;
     Toggle toggle = Toggle::GodMode;
     bool flag = false;
+    std::uint32_t weaponHash = 0;
     int i[2] = {0, 0};
     float f[3] = {0, 0, 0};
     money::Op moneyOp = money::Op::Add;

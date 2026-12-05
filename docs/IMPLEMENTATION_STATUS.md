@@ -28,7 +28,7 @@ Stand: 2026-12-04 — versie 0.1.0.
 - **Script Hook V import-library:** zonder lokale SDK wordt `ScriptHookV.lib` gemaakt uit `cmake/ScriptHookV.def` (7 exports, dezelfde namen als de SDK). Met de SDK in `third_party/ScriptHookV_SDK` linkt de build tegen de officiële lib en controleert `SdkSignatureCheck.cpp` de signatures. `install.ps1` controleert de exports van de geïnstalleerde `ScriptHookV.dll` met `dumpbin`.
 - **Vtable-detectie** gebeurt via een tijdelijke, verborgen D3D12-swapchain (gangbare techniek). Deze wordt direct vrijgegeven; er wordt niets mee gepresenteerd.
 - **Queue-keuze** is een heuristiek (zie COMPATIBILITY.md), omdat DXGI de queue van een swapchain niet prijsgeeft.
-- `suspendDuringMissions` (standaard **aan**) blokkeert tijdens missies alle commando's en continue functies. Uit te zetten via Settings.
+- De trainer blijft standaard actief tijdens Story Mode-missies. Zet `suspendDuringMissions` aan via Settings om commando's en continue functies tijdens missies te pauzeren.
 
 ## Volgende werkpunt
 

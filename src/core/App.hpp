@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -25,7 +26,7 @@
 
 namespace trainer {
 
-
+namespace features { class FeatureManager; }
 
 class App {
 public:
@@ -53,6 +54,7 @@ public:
 
     // Config: copy for readers, update marks it dirty (saved by script thread).
     TrainerConfig config() const;
+    bool hudOverlayEnabled() const;
     void updateConfig(const TrainerConfig& c);
 
     // HUD profile exchange between render thread (editor) and script thread (disk).
@@ -62,6 +64,14 @@ public:
     std::optional<hud::HudProfile> takeLoadedProfile();
     std::vector<std::string> profileNames() const;
     std::string profileIoStatus() const;
+
+    struct SettingsProfilesView {
+        std::string active = "Standaard";
+        std::vector<std::string> names{"Standaard"};
+        std::string status;
+    };
+    SettingsProfilesView settingsProfilesView() const;
+    void requestSettingsProfile(const std::string& name, bool save);
 
     // Renderer diagnostics
     RendererStatus rendererStatus() const;
@@ -77,6 +87,8 @@ private:
     void initOnScriptThread();
     void tick();
     void processIo();
+    void loadSettingsProfiles();
+    void processSettingsProfile(features::FeatureManager& features);
     void refreshProfileList();
     std::filesystem::path profilePath(const std::string& name) const;
 
@@ -101,6 +113,22 @@ private:
     std::optional<hud::HudProfile> loadedProfile_;
     std::vector<std::string> profileNames_;
     std::string profileIoStatus_;
+
+    struct SettingsProfile {
+        TrainerConfig config;
+        std::array<bool, kToggleCount> toggles{};
+        float runSpeed = 1.0f;
+        float timeScale = 0.5f;
+        int rapidFireIntervalMs = kDefaultRapidFireIntervalMs;
+    };
+    struct SettingsProfileRequest {
+        std::string name;
+        bool save;
+    };
+    std::map<std::string, SettingsProfile> settingsProfiles_; // script thread
+    std::string activeSettingsProfile_ = "Standaard";         // script thread
+    SettingsProfilesView settingsProfilesView_;             // ioMutex_
+    std::optional<SettingsProfileRequest> pendingSettingsProfile_; // ioMutex_
 
     mutable std::mutex rendererMutex_;
     RendererStatus renderer_;

@@ -20,12 +20,13 @@ struct HudConfig {
     // Global HUD switch. The profile only describes layout; the effective HUD
     // visibility is exactly this flag (single source of truth).
     bool enabled = false;
+    bool crosshair = true;
     std::string profile = "Default";
 };
 
 struct GameplayConfig {
     bool restoreOnDisable = true;
-    bool suspendDuringMissions = true;
+    bool suspendDuringMissions = false;
 };
 
 struct LoggingConfig {
