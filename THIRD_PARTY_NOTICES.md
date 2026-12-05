@@ -8,6 +8,7 @@
 | doctest | v2.5.3 / `2d0a9359a60c51affe2a9bebb1be1dca47868151` | github.com/doctest/doctest | MIT | Unit tests | nee |
 | Script Hook V SDK | 1.0.617.1a (optioneel lokaal) | dev-c.com/gtav/scripthookv | eigen voorwaarden (Alexander Blade) | headers/import-lib bij build | **nee**, niet geredistribueerd |
 | Script Hook V runtime | door gebruiker zelf geïnstalleerd | dev-c.com | eigen voorwaarden | runtime | **nee** |
+| GTA V data dumps | `vehicles.json` @ `b8f9dfae…`, `weapons.json` @ `b65684e0…` | github.com/DurtyFree/gta-v-data-dumps | geen expliciete licentie gevonden — niet geredistribueerd | bron voor `VehicleCatalog.inc` en `WeaponUpgradeCatalog.inc` (modelnamen, componentnamen, weergavenamen) | alleen afgeleide identifiers/namen |
 | GTA V NativeDB data | `natives_gen9.json` SHA256 `C58064F5…5A5E` (gedownload 2026-12-04) | github.com/alloc8or/gta5-nativedb-data | geen expliciete licentie gevonden — niet geredistribueerd | bron voor `Natives.generated.hpp` (namen, hashes, signatures) | alleen afgeleide hashes/signatures |
 | Segoe UI font | systeemfont Windows | Microsoft | Windows-licentie | runtime geladen uit `C:\Windows\Fonts` | **nee** |
 

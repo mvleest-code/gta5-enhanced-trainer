@@ -1,0 +1,21 @@
+CustomTrainer voor GTA V Enhanced - door mvleest-code
+
+ALLEEN VOOR STORY MODE. Gebruik nooit mods in GTA Online.
+
+Wat deze installer doet:
+  - zoekt je GTA V Enhanced-map (Steam)
+  - controleert of Script Hook V aanwezig is en bij jouw game-build past
+  - installeert Script Hook V uit de zip die jij zelf downloadt van
+    dev-c.com (meeleveren is niet toegestaan door de maker)
+  - installeert CustomTrainer.asi; je eigen instellingen blijven bewaard
+
+Voor je begint:
+  - Maak een back-up van je Story Mode-saves, of gebruik een testsave.
+  - Zet BattlEye uit voor Story Mode (Rockstar Games Launcher >
+    Instellingen > GTA V Enhanced). Voor GTA Online moet het weer aan
+    en moeten alle mods eruit; de uninstaller helpt daarbij.
+  - Na een GTA-update werkt Script Hook V pas weer als de maker een
+    nieuwe versie uitbrengt. Start dan deze installer opnieuw.
+
+Fan-made project, niet gemaakt door of verbonden aan Rockstar Games of
+Take-Two. Gebruik op eigen risico.

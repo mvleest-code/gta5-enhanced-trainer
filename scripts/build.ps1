@@ -10,7 +10,8 @@ param(
     [ValidateSet('Debug', 'Release')][string]$Config = 'Release',
     [switch]$NoAsi,
     [switch]$NoTests,
-    [switch]$Clean
+    [switch]$Clean,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version   # standaard: VERSION-bestand + .0
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot/.."
@@ -52,6 +53,7 @@ try {
     if (-not (Test-Path 'third_party/imgui/imgui.h')) { git submodule update --init --recursive }
     if ($Clean -and (Test-Path 'build/windows-x64')) { Remove-Item -Recurse -Force 'build/windows-x64' }
     $extra = @("-DTRAINER_BUILD_ASI=$(if ($NoAsi) { 'OFF' } else { 'ON' })")
+    if ($Version) { $extra += "-DTRAINER_VERSION_OVERRIDE=$Version" } else { $extra += '-UTRAINER_VERSION_OVERRIDE' }
     & $cmake --preset windows-x64 @extra
     if ($LASTEXITCODE) { throw "CMake configure failed" }
     & $cmake --build --preset "windows-$($Config.ToLower())"

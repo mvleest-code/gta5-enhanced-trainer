@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
-project(GTA5EnhancedTrainer VERSION 0.1.0 LANGUAGES C CXX)
+
+# Versie: VERSION bevat MAJOR.MINOR; de CI geeft het volledige nummer door
+# met -DTRAINER_VERSION_OVERRIDE=MAJOR.MINOR.PATCH. Lokaal wordt het .0.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" _trainer_version)
+string(STRIP "${_trainer_version}" _trainer_version)
+if(_trainer_version MATCHES "^[0-9]+[.][0-9]+$")
+  string(APPEND _trainer_version ".0")
+endif()
+if(TRAINER_VERSION_OVERRIDE)
+  set(_trainer_version "${TRAINER_VERSION_OVERRIDE}")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+
+project(GTA5EnhancedTrainer VERSION ${_trainer_version} LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "CustomTrainer must be built as x64.")

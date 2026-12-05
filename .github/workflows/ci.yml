@@ -1,0 +1,110 @@
+name: CI en release
+
+# Elke push en pull request: bouwen (MSVC), unit tests en installer maken.
+# Elke push naar main: automatisch een nieuwe GitHub Release.
+#   VERSION bevat MAJOR.MINOR (bv. 0.1); het laatste cijfer telt de workflow zelf op
+#   (v0.1.0, v0.1.1, ...). Geen release voor een push: zet [skip release] in het commitbericht.
+#
+# Script Hook V wordt nooit meegeleverd of gedownload: de build gebruikt cmake/ScriptHookV.def.
+
+on:
+  push:
+    branches: [main]
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pushes naar main lopen na elkaar, zodat twee releases nooit hetzelfde nummer krijgen.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Bouwen, testen en installer maken
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0   # tags nodig om het volgende versienummer te bepalen
+
+      - name: Versie bepalen
+        id: version
+        shell: bash
+        run: |
+          base=$(tr -d ' \r\n' < VERSION)
+          [[ $base =~ ^[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION moet MAJOR.MINOR zijn (bv. 0.1)"; exit 1; }
+          last=$(git tag -l "v$base.*" | sed "s/^v$base\.//" | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          if [ -z "$last" ]; then patch=0; else patch=$((last + 1)); fi
+          echo "version=$base.$patch" >> "$GITHUB_OUTPUT"
+          echo "Versie: $base.$patch"
+
+      - name: Geen Script Hook V-bestanden in de repo
+        shell: bash
+        run: |
+          if git ls-files | grep -i -E '(^|/)(ScriptHookV\.(dll|lib)|dinput8\.dll|xinput1_4\.dll|main\.h|natives\.h)$|ScriptHookV_SDK/'; then
+            echo "::error::Script Hook V-bestanden mogen niet in de repo staan."; exit 1
+          fi
+
+      - name: Inno Setup installeren
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Bouwen + unit tests + installer
+        shell: pwsh
+        run: ./scripts/package.ps1 -Version ${{ steps.version.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CustomTrainer-${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Release maken
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip release]'))
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CustomTrainer-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: GitHub Release publiceren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v="${{ needs.build.outputs.version }}"
+          cat > notes.md <<EOF
+          > **Alleen Story Mode.** Gebruik nooit mods in GTA Online. Nog niet volledig in-game getest; zie docs/IMPLEMENTATION_STATUS.md.
+
+          ## Installeren
+          1. Download **CustomTrainer-Setup-$v.exe** hieronder en dubbelklik. Geeft Windows SmartScreen een waarschuwing: *Meer informatie* > *Toch uitvoeren*.
+          2. De installer vindt je GTA V Enhanced-map en controleert Script Hook V. Ontbreekt het of is het verouderd: klik op *Officiele downloadpagina openen*, download **Script Hook V** (niet de SDK) en kies de zip. Staat hij in Downloads, dan vindt de installer hem zelf.
+          3. Zet BattlEye uit voor Story Mode (Rockstar Games Launcher > Instellingen > GTA V Enhanced).
+          4. Start de game, kies Story Mode en druk op **INSERT**.
+
+          Script Hook V wordt niet meegeleverd: dat staat de maker niet toe. Handmatig installeren kan ook met \`CustomTrainer-$v.zip\` (uitpakken naast GTA5_Enhanced.exe). Controleer downloads eventueel met \`SHA256SUMS.txt\`.
+          EOF
+          gh release create "v$v" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "CustomTrainer voor GTA V Enhanced v$v" \
+            --notes-file notes.md \
+            --generate-notes
